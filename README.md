@@ -32,15 +32,15 @@ flowchart LR
 
 ### 环境要求
 
-- DeepSeek Harness 桌面端。已在 Windows 的 Harness `0.2.2-rc.1` 验证，使用浅色外观时显示主题。
+- DeepSeek Harness 桌面端，使用浅色外观。温笺 `0.8.7` 曾在 Windows 的 Harness `0.2.2-rc.1` 上实机验证。`0.8.8` 通过 Chromium 夹具回归，桌面实机尚未复测。
 - 即用安装包可直接使用。需要从源码重新打包时，请安装 Node.js 和 npm。
 
 ### 1. 安装桌面主题
 
-从 [GitHub Releases](https://github.com/5ysy5/warm-note-dsh/releases/latest) 下载 `dsh-window-tea-theme-0.8.7.tgz`。
+从 [GitHub Releases](https://github.com/5ysy5/warm-note-dsh/releases/latest) 下载 `dsh-window-tea-theme-0.8.8.tgz`。
 
 - **图形界面**。解压安装包。打开 DeepSeek Harness 的「插件」，在添加插件菜单中选择本地 bundle，选中解压后的 `package` 文件夹。该目录包含 `package.json` 和 `cordis.patch.yml`。
-- **命令行**。首次安装前先打开一次 DeepSeek Harness，初始化桌面配置，再从应用菜单或托盘完全退出。在安装包的下载目录运行 `dsh plugin --profile desktop add (Resolve-Path './dsh-window-tea-theme-0.8.7.tgz').Path`。
+- **命令行**。首次安装前先打开一次 DeepSeek Harness，初始化桌面配置，再从应用菜单或托盘完全退出。在安装包的下载目录运行 `dsh plugin --profile desktop add (Resolve-Path './dsh-window-tea-theme-0.8.8.tgz').Path`。
 
 安装完成后重启 Harness，打开新会话即可查看。
 
@@ -53,14 +53,14 @@ flowchart LR
 Push-Location ./assets/window-tea-theme
 npm.cmd pack --pack-destination ..
 Pop-Location
-dsh plugin --profile desktop add (Resolve-Path './assets/dsh-window-tea-theme-0.8.7.tgz').Path
+dsh plugin --profile desktop add (Resolve-Path './assets/dsh-window-tea-theme-0.8.8.tgz').Path
 ```
 
 </details>
 
 ### 2. 按需安装 Skill
 
-从 [GitHub Releases](https://github.com/5ysy5/warm-note-dsh/releases/latest) 下载并解压 `dsh-window-tea-skill-0.8.7.zip`。把包含 `SKILL.md` 的 `dsh-window-tea` 文件夹复制到以下一个位置。
+从 [GitHub Releases](https://github.com/5ysy5/warm-note-dsh/releases/latest) 下载并解压 `dsh-window-tea-skill-0.8.8.zip`。把包含 `SKILL.md` 的 `dsh-window-tea` 文件夹复制到以下一个位置。
 
 | 安装范围 | 目录 |
 | --- | --- |
@@ -92,7 +92,16 @@ dsh plugin --profile desktop add (Resolve-Path './assets/dsh-window-tea-theme-0.
 | 配色与插画风格 | [视觉规范](references/visual.md) |
 | 插件源码 | [assets/window-tea-theme](assets/window-tea-theme/) |
 
-从 `assets/window-tea-theme/` 运行 `npm.cmd test` 检查布局逻辑，运行 `npm.cmd run build` 刷新 `client.js`。纸色、静读与花瓣开关保存在本机。
+在 `assets/window-tea-theme/` 使用 Node.js 24 安装测试依赖、刷新 `client.js`，并运行布局和浏览器测试。
+
+```powershell
+npm.cmd ci
+npx.cmd playwright install chromium
+npm.cmd run build
+npm.cmd test
+```
+
+[GitHub Actions](.github/workflows/check-theme.yml) 在推送和提交 PR 后执行这些检查，并核对重新构建的 `client.js`。Chromium 使用模拟 Harness 结构覆盖空会话、已有消息、检查器、窄窗、管理页、深色外观、锚点恢复和卸载。桌面实机验证基线为上文记录的 Windows Harness `0.2.2-rc.1`，其余 Harness 版本尚未验证。
 
 欢迎通过 [GitHub Issues](https://github.com/5ysy5/warm-note-dsh/issues) 反馈使用场景、安装问题或功能建议。
 

@@ -132,14 +132,14 @@
   background-color: transparent;
 }
 
-#root [data-window-tea-sidebar] [class*="_newSession"] {
+#root [data-window-tea-sidebar] __WINDOW_TEA_NEW_SESSION__ {
   background-color: var(--window-tea-ui-paper);
   border-color: var(--dsw-alias-border-l2);
   color: var(--window-tea-selection-ink);
   box-shadow: 0 3px 7px #65725313;
 }
 
-#root [data-window-tea-sidebar] :is([aria-current="page"], [aria-selected="true"], [data-selected="true"], [class*="_sessionRow"][class*="_selected"]) {
+#root [data-window-tea-sidebar] :is(__WINDOW_TEA_SELECTED_ROW__) {
   background-color: var(--window-tea-selection);
   color: var(--window-tea-selection-ink);
 }
@@ -318,12 +318,22 @@
   box-shadow: 0 2px 5px #67527818;
 }
 
+#window-tea-controls[data-window-tea-compact] .window-tea-trigger {
+  font-size: 0;
+}
+
+#window-tea-controls[data-window-tea-compact] .window-tea-trigger::after {
+  content: "温笺";
+  font-size: 12px;
+}
+
 #window-tea-options {
   position: absolute;
-  right: 0;
+  --window-tea-options-width: min(176px, calc(100vw - 24px));
+  right: min(0px, calc(var(--window-tea-control-right) - 12px - var(--window-tea-options-width)));
   top: calc(100% + 7px);
   display: grid;
-  width: 176px;
+  width: var(--window-tea-options-width);
   gap: 6px;
   padding: 9px;
   box-sizing: border-box;

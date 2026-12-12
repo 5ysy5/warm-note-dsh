@@ -15,4 +15,4 @@ description: 创建、安装、调整或排查 DeepSeek Harness 的「温笺（W
 - **改互动**。右上角「温笺（Warm Note）」菜单避开原生工具栏。纸色、静读和花瓣偏好保存在本机。点击茶桌亮微光，打开左栏花信可换茶签。互动命中区限制在各自插画内。连续飘落的花瓣让开阅读区，在静读模式和 `prefers-reduced-motion` 下停用。弹层支持点击外部和 Escape 关闭。
 - **修复版本兼容性**。先核对当前 Harness 的输入区、两侧栏、`[data-global-panel="true"]` 和深色模式标记。识别出管理页容器时应用纸色和花边，识别出会话布局时按原生输入区测量道具位置。保持 Cordis 卸载清理和原生控件尺寸。
 
-改动后运行 `npm test` 和 `npm run build`。检查空会话、已有消息、检查器展开、窄窗、深色模式和卸载恢复。在报告里写明实际测试所用的 Harness 版本和环境。
+按[使用与验证](references/usage.md#编辑构建和检查)准备测试环境，改动后先运行 `npm run build`，再运行 `npm test`。在报告里写明 Chromium 夹具的测试结果和实际验证过的 Harness 版本及环境。

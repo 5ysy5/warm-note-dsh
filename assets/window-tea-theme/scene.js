@@ -3,16 +3,20 @@ const teaName = '温笺（Warm Note）';
 const teaSelectors = {
   card: '[data-composer-card]',
   content: '[data-conversation-content][data-content-phase]',
-  center: '[class*="_centerCol"]',
-  main: '[class*="_mainPanel"]',
+  legacyCenter: '[class*="_centerCol"]',
+  main: ['main', '[role="main"]', '[class*="_mainPanel"]'],
   globalPanel: '[data-global-panel="true"]',
-  sidebar: '[data-sidebar-col], [class*="_sidebarCol"]',
+  sidebar: ['[data-sidebar-col]', '[data-slot="sidebar"]', '[class*="_sidebarCol"]'],
   sidebarRoot: '[data-slot="sidebar"]',
-  sidebarFooter: '[class*="_footArea"], [data-slot="sidebar.footer"]',
+  sidebarFooter: ['[data-slot="sidebar.footer"]', '[class*="_footArea"]'],
   sidebarRows: 'button, a, [role="treeitem"], [role="button"], [class*="_sessionRow"], [class*="_projectRow"]',
+  newSession: '[class*="_newSession"]',
+  selectedRow: '[aria-current="page"], [aria-selected="true"], [data-selected="true"], [class*="_sessionRow"][class*="_selected"]',
+  heading: ['h1', '[role="heading"][aria-level="1"]', '[class*="_headline"]'],
   inspector: '[data-rightbar-col], [class*="_rightbarCol"], [data-sidebar-right-panel]',
   messageColumn: '[data-chat-flow], [data-width-handle]',
-  headerControls: 'header :is(button, a, [role="button"], [role="tab"]), [data-window-drag] button, [data-sidebar-right-expand], [data-sidebar-right-toggle]',
+  header: ['[role="banner"]', 'header'],
+  headerControls: ':is([role="banner"], header) :is(button, a, [role="button"], [role="tab"]), [data-window-drag] button, [data-sidebar-right-expand], [data-sidebar-right-toggle]',
   dialog: '[role="dialog"][aria-modal="true"], dialog[open], [data-sidebar-drawer]',
 };
 
@@ -132,9 +136,8 @@ function measureTeaTextArea(content, card) {
   let left = card.left;
   let right = card.right;
   for (const node of content.querySelectorAll(teaSelectors.messageColumn)) {
-    if (!visibleTeaElement(node)) continue;
-    const bounds = node.getBoundingClientRect();
-    if (bounds.width <= 0) continue;
+    const bounds = measureTeaElement(node);
+    if (!bounds) continue;
     left = Math.min(left, bounds.left);
     right = Math.max(right, bounds.right);
   }
@@ -148,48 +151,123 @@ function placeTeaLetter({ sidebar, rowBottom, footerTop, ratio }) {
   return { left: (sidebar.right + sidebar.left - width) / 2, top: footerTop - width / ratio - 13, width };
 }
 
-function placeTeaControls({ center, viewport, obstacles }) {
-  const width = 136;
+function placeTeaControls({ center, viewport, obstacles, card, headlineTop }) {
+  const height = 30;
+  const left = Math.max(center.left, 0) + 16;
   const top = Math.max(center.top, 0) + 9;
   const right = Math.min(center.right, viewport.width) - 14;
-  if (viewport.width < 620 || right - center.left < 405 || top + 30 > viewport.height) return null;
-  let edge = right;
-  const row = obstacles.filter((box) => box.top < top + 30 && box.bottom > top)
-    .sort((a, b) => b.right - a.right);
-  for (const box of row) {
-    if (box.left - 8 < edge && box.right + 8 > edge - width) edge = box.left - 8;
+  if (right - left < 48 || top + height > viewport.height) return null;
+  const row = obstacles.filter((box) => box.top < top + height && box.bottom > top &&
+    box.left < right && box.right > left).sort((a, b) => b.right - a.right);
+
+  function fit(width) {
+    let edge = right;
+    for (const box of row) {
+      if (box.left - 8 < edge && box.right + 8 > edge - width) edge = box.left - 8;
+    }
+    return edge - width >= left && edge >= right - 123 ? edge - width : null;
   }
-  if (edge - width < center.left + 16 || edge < right - 123) return null;
-  return { top, left: edge - width, width };
+
+  const full = viewport.width >= 620 && right - center.left >= 405 ? fit(136) : null;
+  if (full !== null) return { top, left: full, width: 136 };
+
+  const compact = fit(48);
+  if (compact !== null) return { top, left: compact, width: 48, compact: true };
+
+  // If the native toolbar fills the first row, use the free space just below it.
+  const lowerTop = Math.max(top, ...row.map((box) => box.bottom + 8));
+  const limit = Math.min(viewport.height, headlineTop ?? Infinity, card?.top ?? Infinity);
+  if (lowerTop + height > limit || obstacles.some((box) =>
+    box.top < lowerTop + height && box.bottom > lowerTop && box.left < right && box.right > right - 48)) return null;
+  return { top: lowerTop, left: right - 48, width: 48, compact: true };
 }
 
-function visibleTeaElement(node) {
-  return node.getClientRects().length > 0 && getComputedStyle(node).visibility === 'visible';
+function measureTeaElement(node) {
+  if (!node?.isConnected || node.closest('[hidden], [aria-hidden="true"], [inert]') ||
+      getComputedStyle(node).visibility !== 'visible') return null;
+  const rect = node.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0 ? rect : null;
+}
+
+function firstTeaMatch(scope, selectors, accept = measureTeaElement) {
+  for (const selector of selectors) {
+    const node = Array.from(scope?.querySelectorAll(selector) ?? []).find(accept);
+    if (node) return node;
+  }
+  return null;
+}
+
+function findTeaConversation(root) {
+  const contents = Array.from(root?.querySelectorAll(teaSelectors.content) ?? []).filter((node) =>
+    !node.closest('[data-global-panel]') && ['hero', 'active'].includes(node.getAttribute('data-content-phase')) &&
+    // The conversation wrapper can have zero height when the host positions its children absolutely.
+    node.getClientRects().length > 0 && !node.closest('[hidden], [aria-hidden="true"], [inert]') &&
+    getComputedStyle(node).visibility === 'visible');
+  let pendingCard = null;
+  for (const content of contents) {
+    const conversation = resolveTeaConversation(root, content, contents);
+    if (conversation.card) return conversation;
+    pendingCard ??= conversation.pendingCard;
+  }
+  return { content: contents[0], pendingCard };
+}
+
+function resolveTeaConversation(root, content, contents) {
+  // Find the nearest measurable container shared by the chat and its composer seat.
+  let shared = content;
+  let card = null;
+  let pendingCard = null;
+  for (; shared && shared !== root; shared = shared.parentElement) {
+    if (contents.some((node) => node !== content && shared.contains(node))) break;
+    const candidates = Array.from(shared.querySelectorAll(teaSelectors.card)).filter((node) => {
+      const owner = node.closest(teaSelectors.content);
+      return !node.closest('[data-global-panel], [hidden], [aria-hidden="true"], [inert]') &&
+        (!owner || owner === content);
+    });
+    pendingCard ??= candidates[0];
+    if (measureTeaElement(shared)) card = candidates.find(measureTeaElement);
+    if (card) break;
+  }
+  if (!card) return { pendingCard };
+
+  const main = teaSelectors.main.map((selector) => content.closest(selector))
+    .find((node) => node && node !== root && root.contains(node) && measureTeaElement(node)) ?? shared;
+  const legacyCenter = content.closest(teaSelectors.legacyCenter);
+  // The header is an optional sibling of the conversation surface.
+  const candidateCenter = main.contains(card) ? main : shared;
+  const parent = candidateCenter.parentElement;
+  const directHeader = teaSelectors.header.map((selector) => `:scope > ${selector}`);
+  const parentIsChatColumn = parent !== root && !firstTeaMatch(parent, teaSelectors.sidebar) &&
+    !firstTeaMatch(parent, [teaSelectors.inspector]);
+  const headerContainer = [candidateCenter, parentIsChatColumn ? parent : null]
+    .find((node) => node !== root && firstTeaMatch(node, directHeader));
+  const validLegacyCenter = legacyCenter && legacyCenter !== root && root.contains(legacyCenter) &&
+    legacyCenter.contains(card) && measureTeaElement(legacyCenter);
+  const center = headerContainer ?? (validLegacyCenter ? legacyCenter : shared);
+  return { content, main, center, card };
 }
 
 function findTeaSurface({ root, main, center, card, dark }) {
   if (dark) return null;
-  const globalPanel = Array.from(root?.querySelectorAll(teaSelectors.globalPanel) ?? [])
-    .find((panel) => !panel.closest('[aria-hidden="true"], [inert]') && visibleTeaElement(panel));
+  const globalPanel = firstTeaMatch(root, [teaSelectors.globalPanel]);
   return globalPanel ?? (card ? main ?? center ?? null : null);
 }
 
 function teaInspectorOpen(node) {
   // Harness keeps its right-hand panel mounted at the last width when collapsed.
-  return !node.closest('[aria-hidden="true"], [inert]') &&
-    visibleTeaElement(node) && node.getBoundingClientRect().width > 40;
+  return (measureTeaElement(node)?.width ?? 0) > 40;
 }
 
 function measureTeaLetter(sidebar, viewport, ratio) {
-  const rect = sidebar.getBoundingClientRect();
-  if (rect.left < 0 || rect.right > viewport.width || rect.width < 145) return null;
-  const footer = sidebar.querySelector(teaSelectors.sidebarFooter);
-  const footerTop = Math.min(footer?.getBoundingClientRect().top ?? rect.bottom - 52, viewport.height - 34);
+  const rect = measureTeaElement(sidebar);
+  if (!rect || rect.left < 0 || rect.right > viewport.width || rect.width < 145) return null;
+  const footer = firstTeaMatch(sidebar, teaSelectors.sidebarFooter);
+  const footerTop = Math.min(measureTeaElement(footer)?.top ?? rect.bottom - 52, viewport.height - 34);
   let rowBottom = rect.top;
   for (const row of sidebar.querySelectorAll(teaSelectors.sidebarRows)) {
-    if (footer?.contains(row) || !visibleTeaElement(row)) continue;
-    const bounds = row.getBoundingClientRect();
-    if (bounds.top < footerTop && bounds.bottom > rowBottom) rowBottom = bounds.bottom;
+    if (footer?.contains(row)) continue;
+    const bounds = measureTeaElement(row);
+    if (bounds && bounds.top < footerTop && bounds.bottom > rowBottom) rowBottom = bounds.bottom;
   }
   return placeTeaLetter({ sidebar: rect, rowBottom, footerTop, ratio });
 }
@@ -209,6 +287,7 @@ function createTeaControls({ choosePaper, toggleQuiet, togglePetals, lightTable,
 
   const trigger = teaButton(teaName, toggleMenu);
   trigger.className = 'window-tea-trigger';
+  trigger.setAttribute('aria-label', teaName);
   trigger.setAttribute('aria-expanded', 'false');
   trigger.setAttribute('aria-controls', 'window-tea-options');
   const panel = document.createElement('div');
@@ -247,7 +326,8 @@ function mountTeaScene(css, artwork) {
   if (document.getElementById('dsh-window-tea-art')) return;
 
   const style = document.createElement('style');
-  style.textContent = css;
+  style.textContent = css.replace('__WINDOW_TEA_NEW_SESSION__', teaSelectors.newSession)
+    .replace('__WINDOW_TEA_SELECTED_ROW__', teaSelectors.selectedRow);
   const layer = document.createElement('div');
   layer.id = 'dsh-window-tea-art';
   const props = Object.entries(artwork).map(([name, src]) => {
@@ -297,6 +377,9 @@ function mountTeaScene(css, artwork) {
   let sidebarRoot = null;
   let frame = 0;
   let breakTimer = 0;
+  let missingSince = null;
+  let degradedTimer = 0;
+  let sawConversation = false;
   let resizeTargets = [];
   let noteIndex = -1;
 
@@ -441,25 +524,41 @@ function mountTeaScene(css, artwork) {
     resizeTargets = next;
   }
 
+  function syncDegraded(missing) {
+    if (!missing) {
+      clearTimeout(degradedTimer);
+      degradedTimer = 0;
+      missingSince = null;
+      layer.removeAttribute('data-window-tea-degraded');
+      return;
+    }
+    const now = performance.now();
+    missingSince ??= now;
+    const remaining = 200 - (now - missingSince);
+    if (remaining <= 0) {
+      layer.setAttribute('data-window-tea-degraded', 'missing-chat-anchors');
+    } else if (!degradedTimer) {
+      degradedTimer = setTimeout(() => {
+        degradedTimer = 0;
+        queue();
+      }, remaining);
+    }
+  }
+
   function update() {
     frame = 0;
     const root = document.getElementById('root');
     const dark = document.body.hasAttribute('data-ds-dark-theme') ||
       document.documentElement.hasAttribute('data-ds-dark-theme');
-    const contents = root?.querySelectorAll(teaSelectors.content) ?? [];
-    const content = Array.from(contents).find((node) =>
-      !node.closest('[data-global-panel]') && visibleTeaElement(node) &&
-      ['hero', 'active'].includes(node.getAttribute('data-content-phase')));
-    const main = content?.closest(teaSelectors.main);
-    const center = content?.closest(teaSelectors.center) ?? main;
-    // The composer seat can be a sibling of the contents in the center column.
-    const cards = (main ?? center)?.querySelectorAll(teaSelectors.card) ?? [];
-    const card = Array.from(cards).find(visibleTeaElement);
+    const { content, main, center, card, pendingCard } = findTeaConversation(root);
     const inspectors = root?.querySelectorAll(teaSelectors.inspector) ?? [];
-    const nativeSidebar = root?.querySelector(teaSelectors.sidebar);
-    const nativeNavigation = nativeSidebar?.querySelector(teaSelectors.sidebarRoot)?.firstElementChild;
-    const header = center?.querySelector('header');
-    watchSize([center, main === center ? null : main, card, header, nativeSidebar, nativeNavigation, ...inspectors]);
+    const nativeSidebar = firstTeaMatch(root, teaSelectors.sidebar);
+    const nativeSidebarRoot = nativeSidebar?.matches(teaSelectors.sidebarRoot) ? nativeSidebar :
+      nativeSidebar?.querySelector(teaSelectors.sidebarRoot);
+    const nativeNavigation = nativeSidebarRoot?.firstElementChild;
+    const header = firstTeaMatch(center, teaSelectors.header);
+    watchSize([content, center, main === center ? null : main, card ?? pendingCard, header,
+      nativeSidebar, nativeNavigation, ...inspectors]);
 
     const nextSidebar = !dark ? nativeSidebar ?? null : null;
     const nextNavigation = nextSidebar ? nativeNavigation ?? null : null;
@@ -487,19 +586,27 @@ function mountTeaScene(css, artwork) {
     const nextPhase = phase ?? '';
     if (layer.dataset.phase !== nextPhase) layer.dataset.phase = nextPhase;
 
-    const blocked = Array.from(document.querySelectorAll(teaSelectors.dialog)).some(visibleTeaElement);
+    const blocked = Array.from(document.querySelectorAll(teaSelectors.dialog)).some(measureTeaElement);
+    const managementPage = surface?.matches(teaSelectors.globalPanel);
+    const centerRect = measureTeaElement(center);
+    const cardRect = measureTeaElement(card);
+    const hasChatAnchors = Boolean(content && centerRect && cardRect);
+    if (managementPage) sawConversation = false;
+    else if (content && !dark) sawConversation = true;
+    const expectsChat = sawConversation || root?.querySelector(teaSelectors.card);
+    syncDegraded(!dark && !blocked && !managementPage && expectsChat && !hasChatAnchors);
     const viewport = { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight };
     const positions = {};
     let petalWidths = [0, 0];
     const ratios = Object.fromEntries(props.map(({ name, image }) => [name, image.naturalWidth / image.naturalHeight]));
-    if (surface && content && center && card && !blocked) {
+    if (surface && hasChatAnchors && !managementPage && !blocked) {
       const layout = {
-        center: center.getBoundingClientRect(),
-        card: card.getBoundingClientRect(),
+        center: centerRect,
+        card: cardRect,
         viewport,
         inspector: Array.from(inspectors).some(teaInspectorOpen),
         phase,
-        headlineTop: content.querySelector('[class*="_headline"], h1')?.getBoundingClientRect().top,
+        headlineTop: measureTeaElement(firstTeaMatch(content, teaSelectors.heading))?.top,
         ratios,
       };
       if (phase === 'active') layout.textArea = measureTeaTextArea(content, layout.card);
@@ -507,7 +614,7 @@ function mountTeaScene(css, artwork) {
         Object.assign(positions, phase === 'active' ? placeTeaChat(layout) : placeTeaRoom(layout));
       }
       const obstacles = Array.from(center.querySelectorAll(teaSelectors.headerControls))
-        .filter(visibleTeaElement).map((node) => node.getBoundingClientRect());
+        .map(measureTeaElement).filter(Boolean);
       positions.controls = placeTeaControls({ ...layout, obstacles });
       if (!quiet && phase === 'hero' && sidebar && Number.isFinite(ratios.letter)) {
         positions.letter = measureTeaLetter(sidebar, viewport, ratios.letter);
@@ -525,14 +632,20 @@ function mountTeaScene(css, artwork) {
     letterButton.hidden = !positions.letter;
     if (letterButton.hidden && !letterCard.hidden) toggleLetter(false);
     setTeaPosition(controls.bar, positions.controls);
+    controls.bar.toggleAttribute('data-window-tea-compact', positions.controls?.compact === true);
+    if (positions.controls) {
+      controls.bar.style.setProperty('--window-tea-control-right', `${positions.controls.left + positions.controls.width}px`);
+    }
     controls.tableLight.hidden = !positions.table;
     if (!positions.controls && !controls.panel.hidden) toggleOptions(false);
     if (!positions.table && breakTimer) finishBreak();
   }
 
   route.observe(document.body, { childList: true, subtree: true, attributes: true,
-    attributeFilter: ['class', 'data-content-phase', 'data-global-panel', 'data-ds-dark-theme',
-      'data-sidebar-drawer', 'data-sidebar-right-panel', 'hidden', 'open', 'aria-modal', 'aria-hidden', 'inert'] });
+    attributeFilter: ['class', 'role', 'data-composer-card', 'data-conversation-content', 'data-content-phase',
+      'data-global-panel', 'data-ds-dark-theme', 'data-sidebar-col', 'data-slot', 'data-chat-flow',
+      'data-width-handle', 'data-rightbar-col', 'data-sidebar-drawer', 'data-sidebar-right-panel',
+      'hidden', 'open', 'aria-modal', 'aria-hidden', 'inert'] });
   route.observe(document.documentElement, { attributes: true, attributeFilter: ['data-ds-dark-theme'] });
   window.addEventListener('resize', queue);
   window.addEventListener('scroll', queue, true);
@@ -546,6 +659,7 @@ function mountTeaScene(css, artwork) {
     resize.disconnect();
     route.disconnect();
     cancelAnimationFrame(frame);
+    clearTimeout(degradedTimer);
     window.removeEventListener('resize', queue);
     window.removeEventListener('scroll', queue, true);
     document.removeEventListener('pointerdown', outsideOptions, true);

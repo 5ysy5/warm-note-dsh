@@ -107,9 +107,9 @@ test('an empty chat with a low viewport keeps the window when the dining table n
 test('a mounted but aria-hidden inspector does not consume the scene’s space', () => {
   const { teaInspectorOpen } = loadScene({ getComputedStyle: () => ({ visibility: 'visible' }) });
   const panel = (hidden, width) => ({
+    isConnected: true,
     closest: (selector) => hidden && selector.includes('[aria-hidden="true"]') ? {} : null,
-    getClientRects: () => [{ width }],
-    getBoundingClientRect: () => ({ width }),
+    getBoundingClientRect: () => ({ width, height: 100 }),
   });
   assert.equal(teaInspectorOpen(panel(true, 576)), false);
   assert.equal(teaInspectorOpen(panel(false, 0)), false);
@@ -119,8 +119,9 @@ test('a mounted but aria-hidden inspector does not consume the scene’s space',
 test('sidebar pages get a theme surface even without a composer', () => {
   const { findTeaSurface } = loadScene({ getComputedStyle: () => ({ visibility: 'visible' }) });
   const globalPanel = (hidden) => ({
+    isConnected: true,
     closest: () => hidden ? {} : null,
-    getClientRects: () => [{ width: 840 }],
+    getBoundingClientRect: () => ({ width: 840, height: 600 }),
   });
   const visible = globalPanel(false);
   const root = { querySelectorAll: () => [globalPanel(true), visible] };
@@ -144,8 +145,14 @@ test('the full Warm Note label fits beside the native toolbar controls', () => {
   const folder = { left: 1694, right: 1735, top: 48, bottom: 80 };
   const besideFolder = placeTeaControls({ ...header, obstacles: [inspector, folder] });
   assert.ok(besideFolder.left + besideFolder.width <= folder.left - 8);
-  assert.equal(placeTeaControls({ ...header, viewport: { width: 590, height: 900 } }), null);
-  assert.equal(placeTeaControls({ ...header, obstacles: [{ left: 1550, right: 1800, top: 40, bottom: 90 }] }), null);
+  const narrow = placeTeaControls({ ...header, viewport: { width: 590, height: 900 } });
+  assert.equal(narrow.compact, true);
+  assert.ok(narrow.left + narrow.width < 590);
+  const blocked = { left: 1550, right: 1800, top: 40, bottom: 90 };
+  const belowToolbar = placeTeaControls({ ...header, obstacles: [blocked] });
+  assert.equal(belowToolbar.compact, true);
+  assert.ok(belowToolbar.top >= blocked.bottom + 8);
+  assert.equal(placeTeaControls({ ...header, obstacles: [blocked], headlineTop: 100 }), null);
 });
 
 test('the settings trigger and group expose the full Warm Note name', () => {
