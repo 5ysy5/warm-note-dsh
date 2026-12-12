@@ -96,12 +96,14 @@ test('keeps hero and active chat artwork clear of native controls as the inspect
     document.getElementById('message-flow').hidden = false;
     document.getElementById('inspector').hidden = false;
   });
-  const flowers = page.locator('.window-tea-daisies');
+  // The hero flowers are also visible before the active layout's animation frame.
+  const flowers = page.locator('#dsh-window-tea-art[data-phase="active"] .window-tea-daisies');
   await flowers.waitFor({ state: 'visible' });
   const flowerBounds = await flowers.boundingBox();
   const messageBounds = await page.locator('#message-flow').boundingBox();
   assert.ok(flowerBounds.x + flowerBounds.width < messageBounds.x);
-  assert.ok(flowerBounds.y + flowerBounds.height < composer.y);
+  const activeComposer = await page.locator('#composer').boundingBox();
+  assert.ok(flowerBounds.y + flowerBounds.height < activeComposer.y);
   assert.equal(await table.isVisible(), false);
 });
 
