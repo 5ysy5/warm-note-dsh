@@ -1,0 +1,23 @@
+# Built packages and local dependencies
+/assets/*.tgz
+/assets/*.zip
+node_modules/
+
+# Keep working images at the repository root out of Git.
+/*.jpg
+/*.jpeg
+/*.png
+/*.webp
+
+# Track only the artwork used by the theme.
+/assets/window-tea-theme/artwork/*
+!/assets/window-tea-theme/artwork/daisies.webp
+!/assets/window-tea-theme/artwork/floral-rim.webp
+!/assets/window-tea-theme/artwork/letter.webp
+!/assets/window-tea-theme/artwork/paper-grain.webp
+!/assets/window-tea-theme/artwork/petal-one.webp
+!/assets/window-tea-theme/artwork/petal-two.webp
+!/assets/window-tea-theme/artwork/petal-three.webp
+!/assets/window-tea-theme/artwork/table.webp
+!/assets/window-tea-theme/artwork/tulips.webp
+!/assets/window-tea-theme/artwork/window.webp
