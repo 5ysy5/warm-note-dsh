@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; img-src data:; style-src 'unsafe-inline'">
+<title>温笺 · 离线预览</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; font: 14px/1.65 system-ui, sans-serif; color: #41483e; background: #faf9f3 }
+  #root { display:flex; height:100dvh }
+  aside { width: clamp(190px,19vw,270px); padding: 26px 16px; display:flex; flex-direction:column; gap: 8px }
+  #root strong { font: 600 22px Georgia, serif; margin-bottom: 15px }
+  button { font:inherit; color:inherit; cursor:pointer }
+  #root button { padding: 7px 12px; background:transparent; border:0; text-align:left; border-radius:9px }
+  #root button:hover { background:#ffffff85 }
+  footer { margin-top:auto; font-size:12px; opacity:.8 }
+  #chat { flex:1; min-width:0 }
+  header { display:flex; justify-content:flex-end; height:48px; align-items:center; padding-right:10px }
+  main { position:relative; height:calc(100% - 48px); display:grid; place-items:center }
+  h1 { position:absolute; bottom:calc(50% + 68px); font-size:clamp(18px,2.4vw,28px); font-weight:500; margin:0 }
+  [data-conversation-content] { display:flex; justify-content:center }
+  [data-composer-card], [data-chat-flow] { position:absolute; width:min(74%,760px); padding:18px 22px }
+  [data-composer-card] { height:100px; top:calc(50% - 50px) }
+  [data-chat-flow] { top:14%; font-size:16px; line-height:1.9 }
+  [data-content-phase="active"] + [data-composer-card] { top:auto; bottom:40px }
+  textarea { font:inherit; color:inherit; background:transparent; border:0; outline:none; width:100%; resize:none }
+  [data-rightbar-col] { width:24%; background:#f2f0e9 }
+  [hidden] { display:none!important }
+  @media(max-width:720px) {
+    aside { width:116px; padding:20px 6px }
+    #root strong { font-size:16px }
+    #root button { padding:6px }
+    [data-rightbar-col] { width:18% }
+  }
+</style>
+<body>
+<div id="root">
+  <aside data-sidebar-col>
+    <strong>温笺 · 预览</strong>
+    <button id="new" aria-selected="true">新会话</button>
+    <button id="active" aria-selected="false">对话中</button>
+    <footer data-slot="sidebar.footer">本地演示 · 不发送消息<br>与 Harness 设置隔离</footer>
+  </aside>
+  <section id="chat">
+    <header><button id="inspect" aria-pressed="false">检查器</button></header>
+    <main>
+      <section data-conversation-content data-content-phase="hero">
+        <h1>今天想聊些什么？</h1>
+        <div data-chat-flow hidden>窗边的下午<br><p>水刚烧开，茶香顺着窗缝飘出去。今天先留十分钟，读几页喜欢的书。</p></div>
+      </section>
+      <div data-composer-card><textarea placeholder="在这里试试输入效果…" aria-label="预览输入框"></textarea></div>
+    </main>
+  </section>
+  <aside data-rightbar-col hidden>检查器</aside>
+</div>
+<script>
+  const get = selector => document.querySelector(selector);
+  function showConversation(active) {
+    get('[data-conversation-content]').dataset.contentPhase = active ? 'active' : 'hero';
+    get('[data-chat-flow]').hidden = !active;
+    get('h1').hidden = active;
+    get('#active').setAttribute('aria-selected', active);
+    get('#new').setAttribute('aria-selected', !active);
+  }
+  get('#new').onclick = () => showConversation(false);
+  get('#active').onclick = () => showConversation(true);
+  get('#inspect').onclick = event => {
+    const panel = get('[data-rightbar-col]');
+    panel.hidden = !panel.hidden;
+    event.currentTarget.setAttribute('aria-pressed', !panel.hidden);
+  };
+  window.__ModuleLoader__ = {
+    load({ factory }) { factory().apply({ effect: mount => mount() }); }
+  };
+</script>
+<script src="../assets/window-tea-theme/client.js"></script>
+</body>
+</html>

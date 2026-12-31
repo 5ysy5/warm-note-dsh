@@ -15,7 +15,7 @@ const hero = {
   card: { left: 570, top: 515, right: 1510, bottom: 640 },
   viewport: { width: 1800, height: 1000 },
   headlineTop: 445, phase: 'hero',
-  ratios: { window: 0.97, table: 2.72, tulips: 0.65, letter: 1.02, daisies: 1.08 },
+  ratios: { window: 519/534, table: 1580/569, tulips: 348/550, letter: 485/475, daisies: 541/550 },
 };
 
 test('the window is centered over the title and the full tea table fits under the input', () => {
@@ -41,7 +41,7 @@ test('the home scene keeps foliage in the lower corners with clear space beside 
   }
 });
 
-test('the clickable flower letter uses half the sidebar and yields to a longer list', () => {
+test('the clickable flower letter shrinks to a mini envelope before yielding to a full list', () => {
   const { placeTeaLetter } = loadScene();
   const sidebar = { left: 0, top: 40, right: 280, bottom: 980 };
   const gap = { sidebar, rowBottom: 681, footerTop: 900, ratio: 1.02 };
@@ -51,7 +51,28 @@ test('the clickable flower letter uses half the sidebar and yields to a longer l
   assert.ok(letter.top + letter.width / gap.ratio < gap.footerTop);
   const smallerLetter = placeTeaLetter({ ...gap, rowBottom: 773 });
   assert.ok(smallerLetter.width < letter.width && smallerLetter.top > 773);
-  assert.equal(placeTeaLetter({ ...gap, rowBottom: 815 }), null);
+  const mini = placeTeaLetter({ ...gap, rowBottom: 815 });
+  assert.ok(mini.mini && mini.width >= 48 && mini.top > 815);
+  assert.equal(placeTeaLetter({ ...gap, rowBottom: 850 }), null);
+});
+
+test('a narrow composer can lose the table without losing otherwise fitting flowers', () => {
+  const { placeTeaRoom } = loadScene();
+  const scene = placeTeaRoom({ ...hero, card: { ...hero.card, left: 840, right: 1240 } });
+  assert.equal(scene.table, undefined);
+  assert.ok(scene.daisies && scene.tulips);
+});
+
+test('ultrawide windows grow the scene within the image and viewport limits', () => {
+  const { placeTeaRoom } = loadScene();
+  const wide = { ...hero, center: { left: 280, top: 40, right: 3440, bottom: 1440 },
+    viewport: { width: 3440, height: 1440 }, headlineTop: 600,
+    card: { left: 1360, top: 690, right: 2360, bottom: 840 } };
+  const result = placeTeaRoom(wide);
+  assert.ok(result.window.width > 254 && result.window.width <= 369);
+  assert.ok(result.daisies.width > 172 && result.daisies.width <= 250);
+  assert.ok(result.table.width > 750 && result.table.width <= 900);
+  assert.ok(result.tulips.left + result.tulips.width <= wide.center.right);
 });
 
 test('the full centered composition yields to active chats, inspection and narrow windows', () => {
@@ -158,6 +179,7 @@ test('the full Warm Note label fits beside the native toolbar controls', () => {
 test('the settings trigger and group expose the full Warm Note name', () => {
   const document = {
     createElement: () => ({
+      dataset: {},
       append() {},
       addEventListener() {},
       setAttribute(name, value) { this[name] = value; },
@@ -166,4 +188,18 @@ test('the settings trigger and group expose the full Warm Note name', () => {
   const { trigger, panel } = loadScene({ document }).createTeaControls({});
   assert.equal(trigger.textContent, '温笺（Warm Note）');
   assert.equal(panel['aria-label'], '温笺（Warm Note）设置');
+});
+
+test('legacy settings migrate and invalid preferences fall back independently', () => {
+  const store = { 'dsh-window-tea-paper': 'cream', 'dsh-window-tea-quiet': 'true', 'dsh-window-tea-petals': 'false' };
+  const scene = loadScene({ window: { localStorage: { getItem: key => store[key] } } });
+  const old = scene.readTeaPreferences();
+  assert.equal(old.paper, 'cream');
+  assert.equal(old.quiet, true);
+  assert.equal(old.falling, false);
+  store['dsh-window-tea-preferences-v1'] = JSON.stringify({ paper: 'constructor', table: false, count: 5, speed: 0, opacity: 900 });
+  const safe = scene.readTeaPreferences();
+  assert.deepEqual([safe.paper, safe.table, safe.count, safe.speed, safe.opacity], ['sage', false, 12, 100, 58]);
+  store['dsh-window-tea-preferences-v1'] = '{';
+  assert.equal(scene.readTeaPreferences().paper, 'sage');
 });

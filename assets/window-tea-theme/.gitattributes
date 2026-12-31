@@ -1,0 +1,4 @@
+# Keep the embedded CSS and generated client identical on Windows and CI.
+*.js text eol=lf
+*.css text eol=lf
+*.mjs text eol=lf

@@ -1,6 +1,6 @@
 {
   "name": "dsh-window-tea-theme",
-  "version": "0.8.8",
+  "version": "1.0.0",
   "description": "温笺（Warm Note） · A soft watercolor desktop theme for DeepSeek Harness",
   "license": "MIT",
   "type": "module",
@@ -11,7 +11,9 @@
   "files": ["index.js", "client.js", "cordis.patch.yml", "ASSET-NOTICE.md"],
   "scripts": {
     "build": "node build.mjs",
+    "diagnose": "node ../../scripts/diagnose.mjs",
     "test": "node --test",
+    "test:windows": "node --test tests/windows.test.mjs",
     "prepack": "node build.mjs"
   },
   "dsh": {

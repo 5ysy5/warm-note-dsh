@@ -1,6 +1,8 @@
 # Built packages and local dependencies
 /assets/*.tgz
 /assets/*.zip
+/assets/windows-layout-*.json
+/assets/SHA256SUMS-*.txt
 node_modules/
 
 # Keep working images at the repository root out of Git.
