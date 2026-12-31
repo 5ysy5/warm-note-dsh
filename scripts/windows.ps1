@@ -58,10 +58,27 @@ function Install-TeaPackage($pkg){
   $cache=Join-Path $homeDir 'local-bundles/warm-note'
   New-Item -ItemType Directory -Force -Path $cache | Out-Null
   # A backup directory can contain unrelated files. Archive only verified entries.
+  # Windows tar may convert Unicode arguments through the system code page.
+  # Use the package parent as the working directory and stream binary stdout.
   $archive=Join-Path $snapshot ('bundle-'+[guid]::NewGuid().ToString('N')+'.tgz')
-  $entries=foreach($file in $files){"package/$file"}
-  & tar.exe -czf $archive -C (Split-Path $pkg) @entries
-  if($LASTEXITCODE){throw 'Archive failed'}
+  $info=[Diagnostics.ProcessStartInfo]::new()
+  $info.FileName=(Get-Command tar.exe -CommandType Application | Select-Object -First 1).Source
+  $info.WorkingDirectory=Split-Path $pkg
+  $info.UseShellExecute=$false
+  $info.RedirectStandardOutput=$true
+  $info.CreateNoWindow=$true
+  $info.ArgumentList.Add('-czf')
+  $info.ArgumentList.Add('-')
+  foreach($file in $files){$info.ArgumentList.Add("package/$file")}
+  $output=[IO.File]::Open($archive,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write)
+  try{
+    $tar=[Diagnostics.Process]::Start($info)
+    try{
+      $tar.StandardOutput.BaseStream.CopyTo($output)
+      $tar.WaitForExit()
+      if($tar.ExitCode){throw 'Archive failed'}
+    }finally{$tar.Dispose()}
+  }finally{$output.Dispose()}
   $hash=(Get-FileHash -LiteralPath $archive).Hash
   $bundle=Join-Path $cache "$name-$hash.tgz"
   if(!(Test-Path -LiteralPath $bundle)){Copy-Item -LiteralPath $archive -Destination $bundle}

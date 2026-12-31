@@ -29,7 +29,9 @@ test('desktop package lifecycle, hash validation and failed upgrade recovery', {
       fs.writeFileSync(meta, '{}');
     } else {
       fs.mkdirSync(dir, { recursive: true });
-      require('node:child_process').execFileSync('tar.exe', ['-xf', process.argv[6], '-C', dir, '--strip-components=1']);
+      require('node:child_process').execFileSync('tar.exe', ['-xf', '-', '--strip-components=1'], {
+        cwd: dir, input: fs.readFileSync(process.argv[6])
+      });
       fs.writeFileSync(meta, JSON.stringify({dependencies:{'dsh-window-tea-theme':'file:mock'}}));
       const fault = path.join(profile, 'fail-once');
       if(fs.existsSync(fault)){fs.unlinkSync(fault); fs.writeFileSync(path.join(dir,'client.js'),'bad');}
